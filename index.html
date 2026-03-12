@@ -1,0 +1,1388 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema IPV - Con Supabase</title>
+    <!-- Incluir Supabase desde CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        /* ===== ESTILOS ===== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* Pantalla de Login */
+        #login-screen {
+            max-width: 400px;
+            margin: 100px auto;
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            animation: slideUp 0.5s ease;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        #login-screen h2 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 28px;
+            font-weight: 600;
+        }
+
+        #login-screen input {
+            width: 100%;
+            padding: 15px;
+            margin: 10px 0;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        #login-screen input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        #login-screen button {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: transform 0.2s;
+        }
+
+        #login-screen button:hover {
+            transform: translateY(-2px);
+        }
+
+        .error-message {
+            color: #f44336;
+            text-align: center;
+            margin-top: 15px;
+            font-weight: 500;
+        }
+
+        /* Pantalla Principal */
+        #main-screen {
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            animation: fadeIn 0.5s ease;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #f0f2f5;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .fecha {
+            font-size: 24px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .usuario-info {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .usuario-info span {
+            font-size: 18px;
+            color: #666;
+        }
+
+        .badge-admin {
+            background: #4CAF50;
+            color: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+
+        .badge-cajero {
+            background: #ff9800;
+            color: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+
+        .btn-logout {
+            padding: 10px 20px;
+            background: #f44336;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background 0.3s;
+        }
+
+        .btn-logout:hover {
+            background: #d32f2f;
+        }
+
+        /* Pestañas */
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+        }
+
+        .tab {
+            padding: 12px 25px;
+            background: #f0f2f5;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 500;
+            color: #666;
+            transition: all 0.3s;
+        }
+
+        .tab.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .tab:hover:not(.active) {
+            background: #e0e0e0;
+        }
+
+        .admin-only {
+            display: none;
+        }
+
+        body.admin .admin-only {
+            display: inline-block;
+        }
+
+        /* Tabla de IPV */
+        .table-container {
+            overflow-x: auto;
+            margin-bottom: 25px;
+            border-radius: 10px;
+            border: 1px solid #e0e0e0;
+            background: white;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 1000px;
+        }
+
+        th {
+            background: #f8f9fa;
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+            color: #333;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .producto-nombre {
+            font-weight: 500;
+            color: #333;
+        }
+
+        .precio-venta {
+            font-weight: 600;
+            color: #4CAF50;
+        }
+
+        .precio-costo {
+            font-weight: 600;
+            color: #f44336;
+        }
+
+        input[type="number"] {
+            width: 80px;
+            padding: 8px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 14px;
+            text-align: center;
+        }
+
+        input[type="number"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        input[type="number"].readonly {
+            background: #f5f5f5;
+            cursor: not-allowed;
+        }
+
+        input[type="number"].admin-editable {
+            background: #fff3e0;
+            border-color: #ff9800;
+        }
+
+        .final-cell {
+            font-weight: 700;
+            font-size: 16px;
+            text-align: center;
+            padding: 10px;
+        }
+
+        .final-cell.correcto {
+            background-color: #4CAF50;
+            color: white;
+            border-radius: 6px;
+        }
+
+        .final-cell.incorrecto {
+            background-color: #f44336;
+            color: white;
+            border-radius: 6px;
+            position: relative;
+        }
+
+        .final-cell.incorrecto::before {
+            content: "⚠️ ";
+            margin-right: 5px;
+        }
+
+        /* Totales */
+        .totales-container {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+        }
+
+        .total-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            font-size: 18px;
+        }
+
+        .total-row.total-final {
+            font-size: 24px;
+            font-weight: 700;
+            color: #333;
+            border-top: 2px solid #e0e0e0;
+            margin-top: 10px;
+            padding-top: 15px;
+        }
+
+        /* Botones de acción */
+        .action-buttons {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 25px;
+        }
+
+        .btn {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-success {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #45a049;
+        }
+
+        .btn-warning {
+            background: #ff9800;
+            color: white;
+        }
+
+        .btn-warning:hover {
+            background: #f57c00;
+        }
+
+        .btn-danger {
+            background: #f44336;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #da190b;
+        }
+
+        /* Panel Admin */
+        .admin-panel {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 10px;
+            margin-top: 25px;
+        }
+
+        .admin-panel h3 {
+            margin-bottom: 20px;
+            color: #333;
+            font-size: 22px;
+        }
+
+        .form-producto {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr 1fr auto;
+            gap: 15px;
+            margin-bottom: 25px;
+            align-items: center;
+        }
+
+        .form-producto input, .form-producto select {
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        .form-producto button {
+            padding: 12px 20px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .form-producto button:hover {
+            background: #45a049;
+        }
+
+        .categoria-tag {
+            display: inline-block;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 8px 15px;
+            border-radius: 20px;
+            margin: 5px;
+            font-size: 14px;
+        }
+
+        .categoria-tag button {
+            background: none;
+            border: none;
+            color: white;
+            cursor: pointer;
+            margin-left: 8px;
+            font-size: 16px;
+        }
+
+        .categoria-tag button:hover {
+            opacity: 0.8;
+        }
+
+        /* Selector de fecha */
+        .fecha-selector {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            margin-bottom: 25px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            flex-wrap: wrap;
+        }
+
+        .fecha-selector select {
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            flex: 1;
+            min-width: 200px;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                text-align: center;
+            }
+            
+            .fecha {
+                font-size: 20px;
+            }
+            
+            .tabs {
+                justify-content: center;
+            }
+            
+            .action-buttons {
+                justify-content: center;
+            }
+            
+            .form-producto {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Pantalla de Login -->
+    <div id="login-screen">
+        <h2>🏪 SISTEMA IPV</h2>
+        <h3 style="text-align: center; color: #4CAF50; margin-bottom: 20px;">☁️ CON SUPABASE</h3>
+        <input type="text" id="username" placeholder="Usuario" value="admin">
+        <input type="password" id="password" placeholder="Contraseña" value="1234">
+        <button onclick="login()">Entrar al Sistema</button>
+        <div class="error-message" id="login-error"></div>
+        <div style="margin-top: 20px; padding: 15px; background: #f0f2f5; border-radius: 10px;">
+            <p style="margin: 5px 0;"><strong>👑 Admin:</strong> admin / 1234</p>
+            <p style="margin: 5px 0;"><strong>👤 Cajero:</strong> cajero / 1234</p>
+            <p style="margin-top: 10px; color: #4CAF50; font-weight: 600;">✅ Datos guardados en la nube</p>
+        </div>
+    </div>
+
+    <!-- Pantalla Principal (inicialmente oculta) -->
+    <div id="main-screen" style="display: none;">
+        <!-- Header -->
+        <div class="header">
+            <div class="fecha" id="fecha-actual"></div>
+            <div class="usuario-info">
+                <span id="usuario-nombre"></span>
+                <span id="usuario-rol-badge" class="badge-cajero"></span>
+                <button class="btn-logout" onclick="logout()">🚪 Salir</button>
+            </div>
+        </div>
+
+        <!-- Pestañas -->
+        <div class="tabs">
+            <button class="tab active" onclick="cambiarTab('ipv')">📋 IPV del Día</button>
+            <button class="tab admin-only" onclick="cambiarTab('productos')">📦 Gestión Productos</button>
+            <button class="tab admin-only" onclick="cambiarTab('historico')">📅 Histórico IPV</button>
+            <button class="tab admin-only" onclick="cambiarTab('ganancias')">💰 Ganancias</button>
+        </div>
+
+        <!-- Contenido de las pestañas -->
+        <div id="tab-content">
+            <!-- Se carga dinámicamente -->
+        </div>
+    </div>
+
+    <script>
+        // ==============================================
+        // CONFIGURACIÓN DE SUPABASE - ¡PON TUS DATOS AQUÍ!
+        // ==============================================
+        const SUPABASE_URL = 'https://idryvgevqwdbzrggmvwy.subabase.co';  // ← PON TU URL DE SUPABASE
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imlkcnl2Z2V2cXdkYnpyZ2dtdnd5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMyODEyMzksImV4cCI6MjA4ODg1NzIzOX0.zjxj1kKXNTACokzQ71Cpb37U1xhF35ElfRKk__LnvvQ';              // ← PON TU CLAVE ANÓNIMA
+        
+        // Crear cliente de Supabase
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        // ==============================================
+        // ESTADO GLOBAL
+        // ==============================================
+        const App = {
+            usuarioActual: null,
+            fechaActual: new Date().toISOString().split('T')[0],
+            productos: [],
+            categorias: [],
+            ipvActual: [],
+            
+            async init() {
+                await this.cargarCategorias();
+                await this.cargarProductos();
+                await this.cargarIPVHoy();
+            },
+
+            async cargarCategorias() {
+                const { data, error } = await supabaseClient
+                    .from('categorias')
+                    .select('*')
+                    .order('nombre');
+                if (error) console.error('Error cargando categorías:', error);
+                else this.categorias = data || [];
+            },
+
+            async cargarProductos() {
+                const { data, error } = await supabaseClient
+                    .from('productos')
+                    .select(`*`)
+                    .order('nombre');
+                if (error) console.error('Error cargando productos:', error);
+                else this.productos = data || [];
+            },
+
+            async cargarIPVHoy() {
+                // Obtener IPV de hoy
+                const { data: ipvHoy, error } = await supabaseClient
+                    .from('ipv_diario')
+                    .select(`*`)
+                    .eq('fecha', this.fechaActual);
+
+                if (error) {
+                    console.error('Error cargando IPV:', error);
+                    return;
+                }
+
+                if (ipvHoy && ipvHoy.length > 0) {
+                    // Ya hay IPV para hoy
+                    this.ipvActual = ipvHoy.map(reg => {
+                        const producto = this.productos.find(p => p.id === reg.producto_id);
+                        return {
+                            productoId: reg.producto_id,
+                            productoNombre: producto?.nombre || 'Producto',
+                            precioVenta: producto?.precio_venta || 0,
+                            precioCosto: producto?.precio_costo || 0,
+                            inicio: reg.inicio,
+                            entrada: reg.entrada,
+                            venta: reg.venta,
+                            merma: reg.merma,
+                            finalCalculado: reg.final_calculado
+                        };
+                    });
+                } else {
+                    // Crear IPV desde cero con inicio = final del día anterior
+                    await this.crearIPVDesdeAyer();
+                }
+            },
+
+            async crearIPVDesdeAyer() {
+                const ayer = new Date(this.fechaActual);
+                ayer.setDate(ayer.getDate() - 1);
+                const fechaAyer = ayer.toISOString().split('T')[0];
+
+                // Obtener finales de ayer
+                const { data: ipvAyer } = await supabaseClient
+                    .from('ipv_diario')
+                    .select('producto_id, final_calculado')
+                    .eq('fecha', fechaAyer);
+
+                const finalesAyer = {};
+                if (ipvAyer) {
+                    ipvAyer.forEach(reg => {
+                        finalesAyer[reg.producto_id] = reg.final_calculado;
+                    });
+                }
+
+                // Crear registro para cada producto
+                this.ipvActual = this.productos.map(producto => ({
+                    productoId: producto.id,
+                    productoNombre: producto.nombre,
+                    precioVenta: producto.precio_venta,
+                    precioCosto: producto.precio_costo,
+                    inicio: finalesAyer[producto.id] || 0,
+                    entrada: 0,
+                    venta: 0,
+                    merma: 0,
+                    finalCalculado: 0
+                }));
+            },
+
+            calcularFinal(registro) {
+                return registro.inicio + registro.entrada - registro.venta - registro.merma;
+            },
+
+            getTotalCaja() {
+                return this.ipvActual.reduce((total, r) => {
+                    return total + (r.venta * r.precioVenta);
+                }, 0);
+            },
+
+            getTotalCosto() {
+                return this.ipvActual.reduce((total, r) => {
+                    return total + (r.venta * r.precioCosto);
+                }, 0);
+            },
+
+            getGanancia() {
+                return this.getTotalCaja() - this.getTotalCosto();
+            }
+        };
+
+        // ==============================================
+        // FUNCIONES DE INTERFAZ
+        // ==============================================
+        async function login() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const errorDiv = document.getElementById('login-error');
+
+            // Buscar usuario en Supabase
+            const { data, error } = await supabaseClient
+                .from('usuarios')
+                .select('*')
+                .eq('username', username)
+                .eq('password', password)
+                .single();
+
+            if (data) {
+                App.usuarioActual = data;
+                document.body.className = data.rol;
+                
+                document.getElementById('login-screen').style.display = 'none';
+                document.getElementById('main-screen').style.display = 'block';
+                
+                document.getElementById('usuario-nombre').textContent = data.nombre;
+                
+                const badge = document.getElementById('usuario-rol-badge');
+                if (data.rol === 'admin') {
+                    badge.textContent = '👑 ADMINISTRADOR';
+                    badge.className = 'badge-admin';
+                } else {
+                    badge.textContent = '👤 CAJERO';
+                    badge.className = 'badge-cajero';
+                }
+                
+                await App.init();
+                cambiarTab('ipv');
+            } else {
+                errorDiv.textContent = '❌ Usuario o contraseña incorrectos';
+            }
+        }
+
+        function logout() {
+            App.usuarioActual = null;
+            document.body.className = '';
+            document.getElementById('login-screen').style.display = 'block';
+            document.getElementById('main-screen').style.display = 'none';
+            document.getElementById('username').value = 'admin';
+            document.getElementById('password').value = '1234';
+            document.getElementById('login-error').textContent = '';
+        }
+
+        function cambiarTab(tab) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+
+            const contentDiv = document.getElementById('tab-content');
+
+            switch(tab) {
+                case 'ipv':
+                    contentDiv.innerHTML = renderIPV();
+                    break;
+                case 'productos':
+                    if (App.usuarioActual?.rol === 'admin') {
+                        contentDiv.innerHTML = renderGestionProductos();
+                    }
+                    break;
+                case 'historico':
+                    if (App.usuarioActual?.rol === 'admin') {
+                        contentDiv.innerHTML = renderHistorico();
+                    }
+                    break;
+                case 'ganancias':
+                    if (App.usuarioActual?.rol === 'admin') {
+                        contentDiv.innerHTML = renderGanancias();
+                    }
+                    break;
+            }
+        }
+
+        // ==============================================
+        // RENDER IPV
+        // ==============================================
+        function renderIPV() {
+            const fecha = new Date(App.fechaActual);
+            const fechaFormateada = fecha.toLocaleDateString('es-ES', {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+            document.getElementById('fecha-actual').textContent = fechaFormateada;
+
+            const esAdmin = App.usuarioActual?.rol === 'admin';
+            
+            if (App.productos.length === 0) {
+                return `
+                    <div style="text-align: center; padding: 50px; background: #f8f9fa; border-radius: 10px;">
+                        <h3 style="color: #666;">📦 No hay productos registrados</h3>
+                        <p style="margin: 20px 0;">El administrador debe agregar productos primero</p>
+                        ${esAdmin ? '<button class="btn btn-primary" onclick="cambiarTab(\'productos\')">➕ Agregar Productos</button>' : ''}
+                    </div>
+                `;
+            }
+
+            let html = `
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Producto</th>
+                                <th>Precio Venta</th>
+                                ${esAdmin ? '<th>Precio Costo</th>' : ''}
+                                <th>Inicio</th>
+                                <th>Entrada</th>
+                                <th>Venta</th>
+                                <th>Merma</th>
+                                <th>Final</th>
+                                ${esAdmin ? '<th>Ganancia</th>' : ''}
+                            </tr>
+                        </thead>
+                        <tbody>
+            `;
+
+            App.ipvActual.forEach((registro, index) => {
+                const finalCalculado = App.calcularFinal(registro);
+                const claseFinal = finalCalculado >= 0 ? 'correcto' : 'incorrecto';
+                const gananciaUnidad = registro.precioVenta - registro.precioCosto;
+                const gananciaTotal = registro.venta * gananciaUnidad;
+                
+                let inicioInput = '';
+                if (esAdmin) {
+                    inicioInput = `<input type="number" class="admin-editable" value="${registro.inicio}" onchange="actualizarIPV(${index}, 'inicio', this.value)">`;
+                } else {
+                    inicioInput = `<input type="number" class="readonly" value="${registro.inicio}" readonly>`;
+                }
+
+                html += `
+                    <tr>
+                        <td class="producto-nombre"><strong>${registro.productoNombre}</strong></td>
+                        <td class="precio-venta">$${registro.precioVenta}</td>
+                        ${esAdmin ? `<td class="precio-costo">$${registro.precioCosto}</td>` : ''}
+                        <td>${inicioInput}</td>
+                        <td><input type="number" value="${registro.entrada}" onchange="actualizarIPV(${index}, 'entrada', this.value)"></td>
+                        <td><input type="number" value="${registro.venta}" onchange="actualizarIPV(${index}, 'venta', this.value)"></td>
+                        <td><input type="number" value="${registro.merma}" onchange="actualizarIPV(${index}, 'merma', this.value)"></td>
+                        <td class="final-cell ${claseFinal}">${finalCalculado}</td>
+                        ${esAdmin ? `<td style="color: #4CAF50; font-weight:600;">$${gananciaTotal}</td>` : ''}
+                    </tr>
+                `;
+            });
+
+            const totalCaja = App.getTotalCaja();
+            const totalCosto = App.getTotalCosto();
+            const ganancia = totalCaja - totalCosto;
+
+            html += `
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="totales-container">
+                    <div class="total-row">
+                        <span>💰 Total Ventas (Caja):</span>
+                        <span style="font-weight: 700; color: #4CAF50; font-size: 20px;">$${totalCaja}</span>
+                    </div>
+            `;
+
+            if (esAdmin) {
+                html += `
+                    <div class="total-row">
+                        <span>📦 Total Costo:</span>
+                        <span style="font-weight: 600; color: #f44336;">$${totalCosto}</span>
+                    </div>
+                    <div class="total-row" style="border-top: 2px solid #333; margin-top: 10px; padding-top: 10px;">
+                        <span style="font-size: 20px;">📈 GANANCIA NETA:</span>
+                        <span style="font-size: 24px; font-weight: 700; color: #4CAF50;">$${ganancia}</span>
+                    </div>
+                    <div class="total-row">
+                        <span>📊 Margen de Ganancia:</span>
+                        <span style="font-weight: 600;">${totalCaja > 0 ? ((ganancia/totalCaja)*100).toFixed(1) : 0}%</span>
+                    </div>
+                `;
+            }
+
+            html += `
+                </div>
+
+                <div class="action-buttons">
+                    <button class="btn btn-primary" onclick="guardarIPV()">💾 Guardar IPV</button>
+                    <button class="btn btn-success" onclick="exportarExcel()">📊 Exportar Excel</button>
+                    <button class="btn btn-warning" onclick="exportarTXT()">📝 Exportar TXT</button>
+                </div>
+            `;
+
+            return html;
+        }
+
+        async function actualizarIPV(index, campo, valor) {
+            App.ipvActual[index][campo] = parseInt(valor) || 0;
+            cambiarTab('ipv');
+        }
+
+        async function guardarIPV() {
+            if (!App.usuarioActual) return;
+
+            // Calcular final para todos
+            App.ipvActual.forEach(reg => {
+                reg.finalCalculado = App.calcularFinal(reg);
+            });
+
+            // Preparar datos para guardar
+            const registros = App.ipvActual.map(reg => ({
+                fecha: App.fechaActual,
+                producto_id: reg.productoId,
+                inicio: reg.inicio,
+                entrada: reg.entrada,
+                venta: reg.venta,
+                merma: reg.merma,
+                final_calculado: reg.finalCalculado,
+                usuario_id: App.usuarioActual.id
+            }));
+
+            // Guardar en Supabase (upsert - actualiza si existe)
+            const { error } = await supabaseClient
+                .from('ipv_diario')
+                .upsert(registros, { onConflict: 'fecha,producto_id' });
+
+            if (error) {
+                alert('❌ Error al guardar: ' + error.message);
+            } else {
+                alert('✅ IPV guardado correctamente en la nube');
+            }
+        }
+
+        // ==============================================
+        // GESTIÓN DE PRODUCTOS
+        // ==============================================
+        function renderGestionProductos() {
+            let html = `
+                <div class="admin-panel">
+                    <h3>📁 Categorías</h3>
+                    <div style="margin-bottom: 20px;">
+            `;
+
+            App.categorias.forEach(cat => {
+                html += `
+                    <span class="categoria-tag">
+                        ${cat.icono} ${cat.nombre}
+                        <button onclick="eliminarCategoria(${cat.id})">✕</button>
+                    </span>
+                `;
+            });
+
+            html += `
+                    </div>
+                    <div class="form-producto" style="margin-bottom: 30px;">
+                        <input type="text" id="nueva-categoria-nombre" placeholder="Nueva categoría (ej: whisky)">
+                        <input type="text" id="nueva-categoria-icono" placeholder="Icono (ej: 🥃)" value="📦">
+                        <button class="btn-success" onclick="agregarCategoria()">➕ Agregar Categoría</button>
+                    </div>
+
+                    <h3>➕ Agregar Producto</h3>
+                    <div class="form-producto">
+                        <input type="text" id="nuevo-nombre" placeholder="Nombre del producto">
+                        <select id="nuevo-categoria">
+            `;
+
+            App.categorias.forEach(cat => {
+                html += `<option value="${cat.id}">${cat.icono} ${cat.nombre}</option>`;
+            });
+
+            html += `
+                        </select>
+                        <input type="number" id="nuevo-precio-venta" placeholder="Precio venta">
+                        <input type="number" id="nuevo-precio-costo" placeholder="Precio costo">
+                        <button class="btn-success" onclick="agregarProducto()">➕ Agregar</button>
+                    </div>
+
+                    <h3>📋 Productos</h3>
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Producto</th>
+                                    <th>Categoría</th>
+                                    <th>Precio Venta</th>
+                                    <th>Precio Costo</th>
+                                    <th>Margen</th>
+                                    <th>%</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+            `;
+
+            App.productos.forEach(prod => {
+                const categoria = App.categorias.find(c => c.id === prod.categoria_id);
+                const margen = prod.precio_venta - prod.precio_costo;
+                const porcentaje = prod.precio_venta > 0 ? ((margen / prod.precio_venta) * 100).toFixed(1) : 0;
+                
+                let colorMargen = '#4CAF50';
+                if (porcentaje < 20) colorMargen = '#f44336';
+                else if (porcentaje < 30) colorMargen = '#ff9800';
+
+                html += `
+                    <tr>
+                        <td><strong>${prod.nombre}</strong></td>
+                        <td>${categoria?.icono || '📦'} ${categoria?.nombre || ''}</td>
+                        <td>
+                            <input type="number" 
+                                   value="${prod.precio_venta}" 
+                                   onchange="actualizarProducto(${prod.id}, 'precio_venta', this.value)"
+                                   style="width: 100px; background: #e8f5e8;">
+                        </td>
+                        <td>
+                            <input type="number" 
+                                   value="${prod.precio_costo}" 
+                                   onchange="actualizarProducto(${prod.id}, 'precio_costo', this.value)"
+                                   style="width: 100px; background: #ffebee;">
+                        </td>
+                        <td style="color: ${colorMargen}; font-weight: 700;">$${margen}</td>
+                        <td style="color: ${colorMargen}; font-weight: 700;">${porcentaje}%</td>
+                        <td>
+                            <button class="btn-danger" onclick="eliminarProducto(${prod.id})" style="padding: 5px 10px;">🗑️</button>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            const totalProductos = App.productos.length;
+            const promedioMargen = App.productos.reduce((sum, p) => {
+                return sum + (p.precio_venta - p.precio_costo);
+            }, 0) / (totalProductos || 1);
+            
+            html += `
+                            <tr style="background: #f0f2f5; font-weight: 600;">
+                                <td colspan="2"><strong>TOTALES:</strong></td>
+                                <td><strong>${App.productos.length} productos</strong></td>
+                                <td></td>
+                                <td><strong>Prom: $${promedioMargen.toFixed(2)}</strong></td>
+                                <td></td>
+                                <td></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            `;
+
+            return html;
+        }
+
+        async function agregarCategoria() {
+            const nombre = document.getElementById('nueva-categoria-nombre').value.trim();
+            const icono = document.getElementById('nueva-categoria-icono').value.trim() || '📦';
+
+            if (!nombre) {
+                alert('❌ Escribe un nombre para la categoría');
+                return;
+            }
+
+            // Verificar si ya existe
+            if (App.categorias.some(c => c.nombre.toLowerCase() === nombre.toLowerCase())) {
+                alert('❌ Ya existe una categoría con ese nombre');
+                return;
+            }
+
+            const { error } = await supabaseClient
+                .from('categorias')
+                .insert([{ nombre, icono }]);
+
+            if (error) {
+                alert('❌ Error: ' + error.message);
+            } else {
+                await App.cargarCategorias();
+                cambiarTab('productos');
+            }
+        }
+
+        async function eliminarCategoria(id) {
+            if (!confirm('¿Eliminar categoría? (Solo si no tiene productos)')) return;
+
+            const { error } = await supabaseClient
+                .from('categorias')
+                .delete()
+                .eq('id', id);
+
+            if (error) {
+                alert('❌ No se puede eliminar: ' + error.message);
+            } else {
+                await App.cargarCategorias();
+                await App.cargarProductos();
+                cambiarTab('productos');
+            }
+        }
+
+        async function agregarProducto() {
+            const nombre = document.getElementById('nuevo-nombre').value.trim();
+            const categoriaId = document.getElementById('nuevo-categoria').value;
+            const precioVenta = parseFloat(document.getElementById('nuevo-precio-venta').value);
+            const precioCosto = parseFloat(document.getElementById('nuevo-precio-costo').value);
+
+            if (!nombre || !precioVenta || !precioCosto) {
+                alert('❌ Completa todos los campos');
+                return;
+            }
+
+            const { error } = await supabaseClient
+                .from('productos')
+                .insert([{
+                    nombre,
+                    categoria_id: categoriaId,
+                    precio_venta: precioVenta,
+                    precio_costo: precioCosto
+                }]);
+
+            if (error) {
+                alert('❌ Error: ' + error.message);
+            } else {
+                await App.cargarProductos();
+                cambiarTab('productos');
+            }
+        }
+
+        async function actualizarProducto(id, campo, valor) {
+            const datos = {};
+            datos[campo] = parseFloat(valor);
+
+            const { error } = await supabaseClient
+                .from('productos')
+                .update(datos)
+                .eq('id', id);
+
+            if (error) {
+                alert('❌ Error: ' + error.message);
+            } else {
+                await App.cargarProductos();
+            }
+        }
+
+        async function eliminarProducto(id) {
+            if (!confirm('¿Eliminar producto?')) return;
+
+            const { error } = await supabaseClient
+                .from('productos')
+                .delete()
+                .eq('id', id);
+
+            if (error) {
+                alert('❌ Error: ' + error.message);
+            } else {
+                await App.cargarProductos();
+                cambiarTab('productos');
+            }
+        }
+
+        // ==============================================
+        // HISTÓRICO
+        // ==============================================
+        async function renderHistorico() {
+            const { data: fechas, error } = await supabaseClient
+                .from('ipv_diario')
+                .select('fecha')
+                .order('fecha', { ascending: false });
+
+            const fechasUnicas = [...new Set(fechas?.map(f => f.fecha) || [])];
+
+            let html = `
+                <div class="fecha-selector">
+                    <label>📅 Seleccionar Fecha:</label>
+                    <select onchange="cargarIPVHistorico(this.value)">
+                        <option value="">-- Elige una fecha --</option>
+            `;
+
+            fechasUnicas.forEach(fecha => {
+                const fechaObj = new Date(fecha);
+                const fechaFormateada = fechaObj.toLocaleDateString('es-ES');
+                html += `<option value="${fecha}">${fechaFormateada}</option>`;
+            });
+
+            html += `
+                    </select>
+                </div>
+                <div id="historico-contenido"></div>
+            `;
+
+            return html;
+        }
+
+        async function cargarIPVHistorico(fecha) {
+            if (!fecha) return;
+
+            const { data: registros, error } = await supabaseClient
+                .from('ipv_diario')
+                .select(`*`)
+                .eq('fecha', fecha);
+
+            if (error) {
+                alert('Error: ' + error.message);
+                return;
+            }
+
+            const fechaObj = new Date(fecha);
+            const fechaFormateada = fechaObj.toLocaleDateString('es-ES');
+            const contenidoDiv = document.getElementById('historico-contenido');
+
+            if (!registros || registros.length === 0) {
+                contenidoDiv.innerHTML = '<p>No hay datos para esta fecha</p>';
+                return;
+            }
+
+            // Obtener nombres de productos
+            const productos = await App.cargarProductos();
+
+            let html = `
+                <h3 style="margin-bottom: 20px;">IPV del ${fechaFormateada}</h3>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Producto</th>
+                                <th>Inicio</th>
+                                <th>Entrada</th>
+                                <th>Venta</th>
+                                <th>Merma</th>
+                                <th>Final</th>
+                                <th>Total Venta</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+            `;
+
+            let totalDia = 0;
+            for (const reg of registros) {
+                const { data: producto } = await supabaseClient
+                    .from('productos')
+                    .select('nombre, precio_venta')
+                    .eq('id', reg.producto_id)
+                    .single();
+
+                const totalVenta = reg.venta * (producto?.precio_venta || 0);
+                totalDia += totalVenta;
+                html += `
+                    <tr>
+                        <td><strong>${producto?.nombre || 'Producto'}</strong></td>
+                        <td>${reg.inicio}</td>
+                        <td>${reg.entrada}</td>
+                        <td>${reg.venta}</td>
+                        <td>${reg.merma}</td>
+                        <td class="final-cell ${reg.final_calculado >= 0 ? 'correcto' : 'incorrecto'}">${reg.final_calculado}</td>
+                        <td style="color: #4CAF50;">$${totalVenta}</td>
+                    </tr>
+                `;
+            }
+
+            html += `
+                            <tr style="background: #f0f2f5; font-weight: 600;">
+                                <td colspan="6"><strong>TOTAL DEL DÍA:</strong></td>
+                                <td><strong>$${totalDia}</strong></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            `;
+
+            contenidoDiv.innerHTML = html;
+        }
+
+        // ==============================================
+        // GANANCIAS
+        // ==============================================
+        async function renderGanancias() {
+            const { data: fechas, error } = await supabaseClient
+                .from('ipv_diario')
+                .select('fecha')
+                .order('fecha', { ascending: false });
+
+            const fechasUnicas = [...new Set(fechas?.map(f => f.fecha) || [])];
+
+            let html = `
+                <div class="admin-panel">
+                    <h3>💰 Reporte de Ganancias por Día</h3>
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Fecha</th>
+                                    <th>Total Ventas</th>
+                                    <th>Total Costo</th>
+                                    <th>Ganancia Neta</th>
+                                    <th>Margen</th>
+                                    <th>Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+            `;
+
+            let totalVentasGeneral = 0;
+            let totalCostoGeneral = 0;
+            let totalGananciaGeneral = 0;
+
+            for (const fecha of fechasUnicas) {
+                const { data: registros } = await supabaseClient
+                    .from('ipv_diario')
+                    .select(`*`)
+                    .eq('fecha', fecha);
+
+                let totalVentas = 0;
+                let totalCosto = 0;
+
+                for (const reg of registros || []) {
+                    const { data: producto } = await supabaseClient
+                        .from('productos')
+                        .select('precio_venta, precio_costo')
+                        .eq('id', reg.producto_id)
+                        .single();
+
+                    if (producto) {
+                        totalVentas += reg.venta * producto.precio_venta;
+                        totalCosto += reg.venta * producto.precio_costo;
+                    }
+                }
+
+                const ganancia = totalVentas - totalCosto;
+                const margen = totalVentas > 0 ? ((ganancia / totalVentas) * 100).toFixed(1) : 0;
+
+                totalVentasGeneral += totalVentas;
+                totalCostoGeneral += totalCosto;
+                totalGananciaGeneral += ganancia;
+
+                const fechaObj = new Date(fecha);
+                const fechaFormateada = fechaObj.toLocaleDateString('es-ES');
+
+                html += `
+                    <tr>
+                        <td><strong>${fechaFormateada}</strong></td>
+                        <td style="color: #4CAF50; font-weight: 600;">$${totalVentas}</td>
+                        <td style="color: #f44336; font-weight: 600;">$${totalCosto}</td>
+                        <td style="color: #4CAF50; font-weight: 700;">$${ganancia}</td>
+                        <td>${margen}%</td>
+                        <td>
+                            <button class="btn-success" style="padding: 5px 10px;" onclick="cargarIPVHistorico('${fecha}'); cambiarTab('historico');">Ver</button>
+                        </td>
+                    </tr>
+                `;
+            }
+
+            html += `
+                            <tr style="background: #f0f2f5; font-weight: 700; font-size: 16px;">
+                                <td>TOTAL GENERAL</td>
+                                <td>$${totalVentasGeneral}</td>
+                                <td>$${totalCostoGeneral}</td>
+                                <td>$${totalGananciaGeneral}</td>
+                                <td>${totalVentasGeneral > 0 ? ((totalGananciaGeneral/totalVentasGeneral)*100).toFixed(1) : 0}%</td>
+                                <td></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            `;
+
+            return html;
+        }
+
+        // ==============================================
+        // EXPORTACIONES
+        // ==============================================
+        function exportarExcel() {
+            let contenido = "Producto,Inicio,Entrada,Venta,Merma,Final,Precio Venta,Total Venta\n";
+            
+            App.ipvActual.forEach(reg => {
+                const totalVenta = reg.venta * reg.precioVenta;
+                contenido += `${reg.productoNombre},${reg.inicio},${reg.entrada},${reg.venta},${reg.merma},${reg.finalCalculado},${reg.precioVenta},${totalVenta}\n`;
+            });
+
+            const totalCaja = App.getTotalCaja();
+            contenido += `\nTOTAL CAJA,,,${totalCaja}`;
+
+            const blob = new Blob([contenido], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `ipv_${App.fechaActual}.csv`;
+            a.click();
+        }
+
+        function exportarTXT() {
+            let contenido = `========================================\n`;
+            contenido += `    SISTEMA IPV - REPORTE DIARIO\n`;
+            contenido += `========================================\n`;
+            contenido += `Fecha: ${App.fechaActual}\n`;
+            contenido += `Usuario: ${App.usuarioActual?.nombre} (${App.usuarioActual?.rol})\n`;
+            contenido += `========================================\n\n`;
+            
+            App.ipvActual.forEach(reg => {
+                const totalVenta = reg.venta * reg.precioVenta;
+                contenido += `${reg.productoNombre}:\n`;
+                contenido += `  Inicio : ${reg.inicio}\n`;
+                contenido += `  Entrada: ${reg.entrada}\n`;
+                contenido += `  Venta  : ${reg.venta}\n`;
+                contenido += `  Merma  : ${reg.merma}\n`;
+                contenido += `  Final  : ${reg.finalCalculado}\n`;
+                contenido += `  Total Venta: $${totalVenta}\n`;
+                contenido += `  ${reg.finalCalculado >= 0 ? '✅ OK' : '❌ FALTANTE: ' + reg.finalCalculado}\n\n`;
+            });
+
+            const totalCaja = App.getTotalCaja();
+            contenido += `========================================\n`;
+            contenido += `TOTAL CAJA: $${totalCaja}\n`;
+            
+            if (App.usuarioActual?.rol === 'admin') {
+                const totalCosto = App.getTotalCosto();
+                const ganancia = totalCaja - totalCosto;
+                contenido += `TOTAL COSTO: $${totalCosto}\n`;
+                contenido += `GANANCIA: $${ganancia}\n`;
+            }
+            
+            contenido += `========================================\n`;
+
+            const blob = new Blob([contenido], { type: 'text/plain' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `ipv_${App.fechaActual}.txt`;
+            a.click();
+        }
+    </script>
+</body>
+</html>
